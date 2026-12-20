@@ -26,7 +26,7 @@ The current expected server class:
 ## Clone The Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/ArtemChibisov/crypto_dashboard.git
 cd crypto_dashboard
 ```
 
@@ -41,6 +41,10 @@ cp .env.production.example .env.production
 Edit `.env.production` using `.env.production.example` as the template. It must
 define the Django secret key, debug mode, allowed hosts, PostgreSQL database
 name, PostgreSQL user, PostgreSQL password, and `DATABASE_URL`.
+
+`DJANGO_ALLOWED_HOSTS` must list the public server IP (without a port) and also
+`127.0.0.1,localhost`: the deploy healthcheck requests `http://127.0.0.1/` from
+inside the server, and Django answers `400 Bad Request` to hosts not listed.
 
 Keep the PostgreSQL password and the password inside `DATABASE_URL` in sync. Do
 not commit `.env.production`; it is server-only configuration.
@@ -125,8 +129,8 @@ Required GitHub Secrets:
 
 | Secret | Purpose |
 | --- | --- |
-| `DEPLOY_HOST` | Server host or IP. The current server uses `195.54.178.243`. |
-| `DEPLOY_PORT` | External SSH port. The current server uses `16470`. |
+| `DEPLOY_HOST` | Server host or IP. The current server uses `91.239.206.150`. |
+| `DEPLOY_PORT` | External SSH port. The current server uses `21530`. |
 | `DEPLOY_USER` | SSH user. The current server uses `crypto`. |
 | `DEPLOY_PATH` | Repository path on the server. The current server uses `/home/crypto/crypto_dashboard`. |
 | `DEPLOY_HEALTHCHECK_URL` | Healthcheck URL from inside the server. The current stack uses `http://127.0.0.1/`. |
@@ -146,12 +150,28 @@ The workflow:
   finish migrations, collect static files, and start Gunicorn.
 
 The server-local healthcheck uses the internal URL configured in
-`DEPLOY_HEALTHCHECK_URL`. The public site is currently reachable through the
-provider forwarding path at:
+`DEPLOY_HEALTHCHECK_URL`.
+
+The current server is an LXC container behind the hosting provider's NAT on a
+shared IP. The provider forwards external ports into the container:
+
+| External | Container | Purpose |
+| --- | --- | --- |
+| `91.239.206.150:21530` | `22` | SSH |
+| `91.239.206.150:21531` | `80` | Caddy (the site) |
+
+Ports `80` and `443` of the shared IP belong to the provider's Nginx Proxy
+Manager, which is the place to attach a domain later. The public site is
+reachable at:
 
 ```text
-http://195.54.178.243:16471/
+http://91.239.206.150:21531/
 ```
+
+When setting secrets with `gh secret set` from Git Bash on Windows, prefix the
+command with `MSYS_NO_PATHCONV=1`: otherwise Git Bash rewrites a value such as
+`/home/crypto/crypto_dashboard` into a Windows path and the deploy fails on
+`cd`.
 
 The workflow does not create or modify `.env.production`. That file must remain
 on the server and stay out of git.
