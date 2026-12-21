@@ -5,7 +5,9 @@ Binance or CSV OHLCV data. The project prepares datasets, trains baseline and
 main models, saves local artifacts, records metadata, and provides research
 utilities for time-aware model evaluation.
 
-This is a standalone pet/research ML project, not a trading product.
+This is a pet/research project. It is growing into a trading bot for Bybit USDT
+perpetuals that trades on testnet/demo only; see the
+[trading bot roadmap](docs/plans/20261221-trading-bot-roadmap.md).
 
 ## What This Project Is / Is Not
 
@@ -15,13 +17,15 @@ This project is:
 - a Django research dashboard for running and inspecting experiments;
 - a local experiment tracking system with SQLite metadata and file artifacts;
 - a playground for leakage-aware validation, baselines, reports, and research
-  checks.
+  checks;
+- a trading bot in development: event-driven backtester, risk management and
+  order execution on Bybit testnet/demo.
 
 This project is not:
 
-- a trading bot;
 - financial advice;
-- a production trading system;
+- a system trading real money: no live funds until a strategy shows a
+  statistically supported edge out of sample and on demo;
 - a claim that short-term crypto prices are reliably predictable.
 
 ## Features
