@@ -8,6 +8,7 @@ __pycache__/
 *.py[cod]
 
 .env
+.env.production
 db.sqlite3
 local_notes/
 

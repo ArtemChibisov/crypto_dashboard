@@ -8,6 +8,7 @@ import pandas as pd
 from django.conf import settings
 from django.utils import timezone
 
+from mlcore.preprocessing.data_cleaner import DataCleaner
 from mlcore.repositories import ArtifactRepository, DatasetRepository, ModelRepository
 from mlcore.services.baseline_training_service import BaselineTrainingService
 from mlcore.services.catboost_training_service import CatBoostTrainingService
@@ -59,7 +60,7 @@ class CsvPipelineUploadUseCase:
                 end_date=end_date,
                 target_horizon=target_horizon,
             )
-            raw_df = pd.read_csv(csv_file)
+            raw_df = self._ohlcv_columns_only(pd.read_csv(csv_file))
             raw_artifact = self._save_raw_dataset(run, raw_df, symbol=symbol)
             pipeline_result = self.run_pipeline_use_case.execute(
                 run,
@@ -104,6 +105,14 @@ class CsvPipelineUploadUseCase:
             target_horizon=target_horizon,
             initiated_by="manual_csv_upload",
         )
+
+    @staticmethod
+    def _ohlcv_columns_only(raw_df: pd.DataFrame) -> pd.DataFrame:
+        # Trainers use every numeric column, so extra uploaded columns (e.g. a future
+        # close) would become model features. Missing columns are left for the cleaner
+        # to report.
+        columns = [column for column in DataCleaner.REQUIRED_COLUMNS if column in raw_df.columns]
+        return raw_df.loc[:, columns]
 
     def _save_raw_dataset(self, run: Any, raw_df: pd.DataFrame, symbol: str) -> Any:
         from runs.models import DatasetArtifact

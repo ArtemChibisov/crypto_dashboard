@@ -6,6 +6,11 @@ on:
     branches:
       - main
 
+# One deploy at a time; a newer push waits instead of racing the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -52,6 +57,7 @@ jobs:
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
       DEPLOY_HEALTHCHECK_URL: ${{ secrets.DEPLOY_HEALTHCHECK_URL }}
+      DEPLOY_SHA: ${{ github.sha }}
 
     steps:
       - name: Validate deploy secrets
@@ -77,13 +83,17 @@ jobs:
       - name: Deploy production stack
         run: |
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "DEPLOY_PATH='$DEPLOY_PATH' DEPLOY_HEALTHCHECK_URL='$DEPLOY_HEALTHCHECK_URL' bash -s" <<'EOF'
+            "DEPLOY_PATH='$DEPLOY_PATH' DEPLOY_HEALTHCHECK_URL='$DEPLOY_HEALTHCHECK_URL' DEPLOY_SHA='$DEPLOY_SHA' bash -s" <<'EOF'
           set -euo pipefail
 
           cd "$DEPLOY_PATH"
+          # Deploy exactly the commit the checks job validated, not whatever main points to now.
           git fetch origin main
-          git reset --hard origin/main
+          git reset --hard "$DEPLOY_SHA"
           docker compose -f docker-compose.prod.yml up -d --build
+          # The Caddyfile is a single-file bind mount: git replaces the file (new inode), which
+          # the running proxy never sees, so recreate it to pick up the current Caddyfile.
+          docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps proxy
           docker compose -f docker-compose.prod.yml ps
 
           for attempt in $(seq 1 30); do

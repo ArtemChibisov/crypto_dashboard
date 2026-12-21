@@ -6,6 +6,27 @@ from django.utils import timezone
 DEFAULT_SYMBOLS = "BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT"
 SYMBOL_PATTERN = re.compile(r"^(?=.*[A-Z])[A-Z0-9]{2,20}$")
 
+# Limits that keep one synchronous pipeline run within the server's RAM, disk and gunicorn timeout.
+MAX_CSV_UPLOAD_BYTES = 50 * 1024 * 1024
+MAX_TARGET_HORIZON = 100
+MAX_BINANCE_CANDLES = 100_000
+BINANCE_INTERVAL_SECONDS = {
+    "1m": 60,
+    "3m": 3 * 60,
+    "5m": 5 * 60,
+    "15m": 15 * 60,
+    "30m": 30 * 60,
+    "1h": 60 * 60,
+    "2h": 2 * 60 * 60,
+    "4h": 4 * 60 * 60,
+    "6h": 6 * 60 * 60,
+    "8h": 8 * 60 * 60,
+    "12h": 12 * 60 * 60,
+    "1d": 24 * 60 * 60,
+    "3d": 3 * 24 * 60 * 60,
+    "1w": 7 * 24 * 60 * 60,
+}
+
 
 class PipelineRunForm(forms.Form):
     symbols = forms.CharField(
@@ -31,6 +52,7 @@ class PipelineRunForm(forms.Form):
         label="Target horizon",
         initial=3,
         min_value=1,
+        max_value=MAX_TARGET_HORIZON,
     )
     train_baseline = forms.BooleanField(
         label="Train baseline",
@@ -104,6 +126,7 @@ class CsvUploadForm(forms.Form):
         label="Target horizon",
         initial=3,
         min_value=1,
+        max_value=MAX_TARGET_HORIZON,
     )
     train_baseline = forms.BooleanField(
         label="Train baseline",
@@ -126,6 +149,8 @@ class CsvUploadForm(forms.Form):
         csv_file = self.cleaned_data["csv_file"]
         if not csv_file.name.lower().endswith(".csv"):
             raise forms.ValidationError("Загрузите файл с расширением .csv.")
+        if csv_file.size > MAX_CSV_UPLOAD_BYTES:
+            raise forms.ValidationError(f"Файл больше {MAX_CSV_UPLOAD_BYTES // (1024 * 1024)} МБ.")
         return csv_file
 
     def clean(self):
@@ -169,6 +194,7 @@ class BinancePipelineForm(forms.Form):
         label="Target horizon",
         initial=3,
         min_value=1,
+        max_value=MAX_TARGET_HORIZON,
     )
     train_baseline = forms.BooleanField(
         label="Train baseline",
@@ -203,13 +229,31 @@ class BinancePipelineForm(forms.Form):
             raise forms.ValidationError("Используйте тикер вроде BTCUSDT.")
         return symbol
 
+    def clean_interval(self):
+        interval = self.cleaned_data["interval"].strip()
+        if interval not in BINANCE_INTERVAL_SECONDS:
+            raise forms.ValidationError(
+                "Поддерживаемые интервалы: " + ", ".join(BINANCE_INTERVAL_SECONDS) + "."
+            )
+        return interval
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get("start_date")
         end_date = cleaned_data.get("end_date")
+        interval = cleaned_data.get("interval")
 
-        if start_date and end_date and end_date < start_date:
-            self.add_error("end_date", "End date не может быть раньше start date.")
+        if start_date and end_date and end_date <= start_date:
+            self.add_error("end_date", "End date должен быть позже start date.")
+        elif start_date and end_date and interval:
+            range_seconds = (end_date - start_date).days * 24 * 60 * 60
+            candles = range_seconds // BINANCE_INTERVAL_SECONDS[interval]
+            if candles > MAX_BINANCE_CANDLES:
+                self.add_error(
+                    "end_date",
+                    f"Слишком большой диапазон: {candles} свечей при лимите "
+                    f"{MAX_BINANCE_CANDLES}. Сократите период или возьмите интервал крупнее.",
+                )
 
         if end_date and end_date > timezone.localdate():
             self.add_error("end_date", "End date не может быть позже сегодняшней даты.")

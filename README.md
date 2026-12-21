@@ -327,6 +327,11 @@ See the [real data feature ablation report](docs/real_data_feature_ablation.md).
 
 ## Running Pipelines
 
+The UI pipeline pages require a staff login (`/admin/login/`); create one with
+`manage.py createsuperuser`. The dashboard and run pages stay public. The UI
+limits a CSV upload to 50 MB, a Binance request to 100,000 candles and the
+target horizon to 100.
+
 CSV through UI:
 
 ```text

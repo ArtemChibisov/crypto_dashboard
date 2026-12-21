@@ -10,12 +10,15 @@ from django.utils import timezone
 
 django.setup()
 
+from django.contrib.auth.models import User  # noqa: E402
+
 from runs.models import PipelineRun  # noqa: E402
 
 
 class BinancePipelineViewTests(TestCase):
     def setUp(self):
         self.client = Client(HTTP_HOST="localhost")
+        self.client.force_login(User.objects.create_user("staff", password="unused", is_staff=True))
         self.run_ids = []
 
     def tearDown(self):

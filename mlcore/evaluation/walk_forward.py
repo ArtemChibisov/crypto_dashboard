@@ -172,10 +172,15 @@ class WalkForwardEvaluationService:
         target_col: str,
         timestamp_col: str,
     ) -> list[str]:
-        if hasattr(trainer, "get_feature_columns"):
-            return list(trainer.get_feature_columns(df))
-
         excluded_columns = cls.EXCLUDED_FEATURE_COLUMNS | {target_col, timestamp_col}
+        if hasattr(trainer, "get_feature_columns"):
+            # Trainers only know the literal "target"; a custom target_col must not leak in.
+            return [
+                column
+                for column in trainer.get_feature_columns(df)
+                if column not in excluded_columns
+            ]
+
         numeric_columns = df.select_dtypes(include="number").columns
         return [column for column in numeric_columns if column not in excluded_columns]
 

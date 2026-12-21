@@ -1,3 +1,4 @@
+from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
@@ -23,6 +24,8 @@ def dashboard_home(request):
     )
 
 
+# Pipeline runs are heavy synchronous work; only staff users may start them.
+@staff_member_required
 def upload_csv(request):
     if request.method == "POST":
         form = CsvUploadForm(request.POST, request.FILES)
@@ -53,6 +56,7 @@ def upload_csv(request):
     )
 
 
+@staff_member_required
 def run_binance_pipeline(request):
     if request.method == "POST":
         form = BinancePipelineForm(request.POST)
