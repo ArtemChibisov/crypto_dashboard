@@ -30,7 +30,7 @@ execution adapter differ.
 | --- | --- | --- |
 | M1 Bybit data | 2027-01-31 | #1–#6 |
 | M2 Event-driven backtester | 2027-03-31 | #7–#13 |
-| M3 Strategies and research | 2027-04-30 | #14–#19 |
+| M3 Strategies and research | 2027-04-30 | #14–#19, #45–#49 (research starts in February) |
 | M4 Risk management | 2027-04-30 | #20–#22 |
 | M5 Execution on Bybit demo | 2027-06-30 | #23–#27 |
 | M6 Trading dashboard | 2027-07-31 | #28–#30 |
@@ -43,6 +43,13 @@ Tracks after the shared core (M1–M5):
 
 - developer track: execution reliability (#24, #25), operations (#31), Rust hot path (#33);
 - quant track: overfitting controls (#18), live vs backtest (#32), microstructure (#34).
+
+## Strategy research
+
+Strategy research follows `docs/research/strategy-research-process.md`: hypothesis cards, a trial log
+and a hidden lockbox period, a funnel from vectorized screening to demo trading, and strict success
+criteria. It starts in February 2027 in parallel with M2 (#45, #46) and ends with the M3 decision gate
+(#49). First wave of families: trend (#15), cross-sectional (#48), funding (#16).
 
 ## Learning
 
