@@ -39,3 +39,6 @@ media/reports/*
 !media/datasets/final/.gitkeep
 !media/models/.gitkeep
 !media/reports/.gitkeep
+
+# revmux review archive (local only)
+.revmux/
