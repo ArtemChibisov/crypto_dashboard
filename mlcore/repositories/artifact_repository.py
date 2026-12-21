@@ -7,7 +7,7 @@ from pathlib import Path
 
 class ArtifactRepository:
     DATASET_TYPES = frozenset({"raw", "processed", "final"})
-    MODEL_TYPES = frozenset({"baseline", "catboost"})
+    MODEL_TYPES = frozenset({"dummy", "baseline", "catboost"})
     REPORT_TYPES = frozenset(
         {
             "price_plot",

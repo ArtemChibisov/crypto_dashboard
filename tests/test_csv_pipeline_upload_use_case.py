@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from io import StringIO
 from pathlib import Path
 
@@ -34,6 +35,7 @@ class CsvPipelineUploadUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_csv_upload",
             train_baseline=True,
             train_catboost=False,
         )
@@ -46,7 +48,7 @@ class CsvPipelineUploadUseCaseTests(TestCase):
         self.assertEqual(result.run.symbols_json, ["BTCUSDT"])
         self.assertEqual(result.run.interval, "1h")
         self.assertEqual(result.run.target_horizon, 3)
-        self.assertEqual(result.run.initiated_by, "manual_csv_upload")
+        self.assertEqual(result.run.initiated_by, "web_csv_upload")
         self.assertEqual(result.pipeline_result, pipeline_use_case.result)
 
         raw_artifact = DatasetArtifact.objects.get(
@@ -75,6 +77,7 @@ class CsvPipelineUploadUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_csv_upload",
         )
         self.run_ids.append(result.run.id)
 
@@ -99,6 +102,7 @@ class CsvPipelineUploadUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_csv_upload",
         )
         self.run_ids.append(result.run.id)
 
@@ -108,6 +112,75 @@ class CsvPipelineUploadUseCaseTests(TestCase):
         self.assertIsNone(result.pipeline_result)
         self.assertEqual(result.run.status, PipelineRun.Status.FAILED)
         self.assertEqual(DatasetArtifact.objects.filter(run=result.run).count(), 0)
+
+    def test_execute_keeps_only_rows_inside_start_and_end_date(self):
+        pipeline_use_case = RecordingRunPipelineUseCase()
+        use_case = self._build_use_case(pipeline_use_case)
+        csv_content = "\n".join(
+            [
+                ",".join(EXPECTED_COLUMNS),
+                "2023-12-31 23:00:00,1,2,0,1,100,BTCUSDT",
+                "2024-01-01 00:00:00,1,2,0,1,100,BTCUSDT",
+                "2024-01-02 23:00:00,2,3,1,2,101,BTCUSDT",
+                "2024-01-03 00:00:00,2,3,1,2,101,BTCUSDT",
+            ]
+        )
+
+        result = use_case.execute(
+            StringIO(csv_content),
+            symbol="BTCUSDT",
+            interval="1h",
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 1, 2),
+            target_horizon=3,
+            initiated_by="web_csv_upload",
+        )
+        self.run_ids.append(result.run.id)
+
+        self.assertEqual(result.error_message, "")
+        self.assertEqual(
+            pipeline_use_case.seen_raw_df["timestamp"].tolist(),
+            ["2024-01-01 00:00:00", "2024-01-02 23:00:00"],
+        )
+        self.assertEqual(result.raw_artifact.row_count, 2)
+
+    def test_execute_without_dates_keeps_all_rows(self):
+        pipeline_use_case = RecordingRunPipelineUseCase()
+        use_case = self._build_use_case(pipeline_use_case)
+
+        result = use_case.execute(
+            StringIO(CSV_CONTENT),
+            symbol="BTCUSDT",
+            interval="1h",
+            start_date=None,
+            end_date=None,
+            target_horizon=3,
+            initiated_by="cli_csv",
+        )
+        self.run_ids.append(result.run.id)
+
+        self.assertEqual(len(pipeline_use_case.seen_raw_df), 2)
+        result.run.refresh_from_db()
+        self.assertEqual(result.run.initiated_by, "cli_csv")
+
+    def test_execute_fails_run_when_no_rows_in_date_range(self):
+        use_case = self._build_use_case(RecordingRunPipelineUseCase())
+
+        result = use_case.execute(
+            StringIO(CSV_CONTENT),
+            symbol="BTCUSDT",
+            interval="1h",
+            start_date=date(2025, 1, 1),
+            end_date=date(2025, 1, 2),
+            target_horizon=3,
+            initiated_by="web_csv_upload",
+        )
+        self.run_ids.append(result.run.id)
+
+        result.run.refresh_from_db()
+        self.assertEqual(result.run.status, PipelineRun.Status.FAILED)
+        self.assertIn("no rows between", result.error_message)
+        self.assertIsNone(result.raw_artifact)
 
     @staticmethod
     def _build_use_case(run_pipeline_use_case):

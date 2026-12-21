@@ -59,7 +59,7 @@ class CsvUploadViewTests(TestCase):
         self.assertEqual(run.symbols_json, ["BTCUSDT"])
         self.assertEqual(run.interval, "1h")
         self.assertEqual(run.target_horizon, 3)
-        self.assertEqual(run.initiated_by, "manual_csv_upload")
+        self.assertEqual(run.initiated_by, "web_csv_upload")
         self.assertEqual(use_case.csv_file_name, "raw.csv")
         self.assertEqual(use_case.symbol, "BTCUSDT")
         self.assertEqual(use_case.interval, "1h")
@@ -183,6 +183,8 @@ class RecordingUseCase:
         target_horizon,
         train_baseline=True,
         train_catboost=True,
+        *,
+        initiated_by,
     ):
         self.csv_file_name = csv_file.name
         self.symbol = symbol
@@ -198,6 +200,7 @@ class RecordingUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
+            initiated_by=initiated_by,
             status=PipelineRun.Status.SUCCESS,
         )
         raw_artifact = None
@@ -252,6 +255,7 @@ class RecordingUseCase:
         target_horizon,
         status,
         error_message="",
+        initiated_by="",
     ):
         return PipelineRun.objects.create(
             name=f"Manual CSV upload {symbol} {interval}",
@@ -261,7 +265,7 @@ class RecordingUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
-            initiated_by="manual_csv_upload",
+            initiated_by=initiated_by,
             error_message=error_message,
         )
 

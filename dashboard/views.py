@@ -39,6 +39,7 @@ def upload_csv(request):
                 target_horizon=form.cleaned_data["target_horizon"],
                 train_baseline=form.cleaned_data["train_baseline"],
                 train_catboost=form.cleaned_data["train_catboost"],
+                initiated_by=CsvPipelineUploadUseCase.INITIATED_BY_WEB,
             )
             if result.run is not None:
                 return redirect("runs:detail", pk=result.run.pk)
@@ -71,6 +72,7 @@ def run_binance_pipeline(request):
                 train_catboost=form.cleaned_data["train_catboost"],
                 enable_forecast_replay=form.cleaned_data["enable_forecast_replay"],
                 replay_steps=form.cleaned_data["replay_steps"],
+                initiated_by=BinancePipelineUseCase.INITIATED_BY_WEB,
             )
             if result.run is not None:
                 return redirect("runs:detail", pk=result.run.pk)

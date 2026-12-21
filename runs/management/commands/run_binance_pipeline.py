@@ -63,6 +63,7 @@ class Command(BaseCommand):
             target_horizon=target_horizon,
             train_baseline=train_baseline,
             train_catboost=train_catboost,
+            initiated_by=BinancePipelineUseCase.INITIATED_BY_CLI,
         )
 
         if result.run is None:

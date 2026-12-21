@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from django.conf import settings
-from django.utils import timezone
 
 from mlcore.preprocessing.data_cleaner import DataCleaner
-from mlcore.repositories import ArtifactRepository, DatasetRepository, ModelRepository
-from mlcore.services.baseline_training_service import BaselineTrainingService
-from mlcore.services.catboost_training_service import CatBoostTrainingService
-from mlcore.services.dataset_preparation_service import DatasetPreparationService
-from mlcore.services.full_pipeline_service import FullPipelineService
-from mlcore.services.run_persistence_service import RunPersistenceService
+from mlcore.repositories import ArtifactRepository, DatasetRepository
+from mlcore.services.pipeline_run_support import (
+    build_run_pipeline_use_case,
+    mark_run_failed,
+    media_relative_path,
+    short_error_message,
+)
 from mlcore.services.run_pipeline_use_case import RunPipelineUseCase
 
 
@@ -27,7 +26,8 @@ class CsvPipelineUploadResult:
 
 
 class CsvPipelineUploadUseCase:
-    MAX_ERROR_MESSAGE_LENGTH = 1000
+    INITIATED_BY_WEB = "web_csv_upload"
+    INITIATED_BY_CLI = "cli_csv"
 
     def __init__(
         self,
@@ -37,7 +37,10 @@ class CsvPipelineUploadUseCase:
     ) -> None:
         self.artifact_repository = artifact_repository or ArtifactRepository(settings.MEDIA_ROOT)
         self.dataset_repository = dataset_repository or DatasetRepository()
-        self.run_pipeline_use_case = run_pipeline_use_case or self._build_run_pipeline_use_case()
+        self.run_pipeline_use_case = run_pipeline_use_case or build_run_pipeline_use_case(
+            self.artifact_repository,
+            self.dataset_repository,
+        )
 
     def execute(
         self,
@@ -49,6 +52,8 @@ class CsvPipelineUploadUseCase:
         target_horizon: int,
         train_baseline: bool = True,
         train_catboost: bool = True,
+        *,
+        initiated_by: str,
     ) -> CsvPipelineUploadResult:
         run = None
         raw_artifact = None
@@ -59,8 +64,10 @@ class CsvPipelineUploadUseCase:
                 start_date=start_date,
                 end_date=end_date,
                 target_horizon=target_horizon,
+                initiated_by=initiated_by,
             )
             raw_df = self._ohlcv_columns_only(pd.read_csv(csv_file))
+            raw_df = self._rows_in_date_range(raw_df, start_date=start_date, end_date=end_date)
             raw_artifact = self._save_raw_dataset(run, raw_df, symbol=symbol)
             pipeline_result = self.run_pipeline_use_case.execute(
                 run,
@@ -75,9 +82,9 @@ class CsvPipelineUploadUseCase:
                 error_message="",
             )
         except Exception as exc:
-            error_message = self._short_error_message(exc)
+            error_message = short_error_message(exc)
             if run is not None:
-                self._mark_failed(run, error_message)
+                mark_run_failed(run, error_message)
             return CsvPipelineUploadResult(
                 run=run,
                 raw_artifact=raw_artifact,
@@ -92,6 +99,7 @@ class CsvPipelineUploadUseCase:
         start_date: Any,
         end_date: Any,
         target_horizon: int,
+        initiated_by: str,
     ) -> Any:
         from runs.models import PipelineRun
 
@@ -103,7 +111,7 @@ class CsvPipelineUploadUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
-            initiated_by="manual_csv_upload",
+            initiated_by=initiated_by,
         )
 
     @staticmethod
@@ -113,6 +121,28 @@ class CsvPipelineUploadUseCase:
         # to report.
         columns = [column for column in DataCleaner.REQUIRED_COLUMNS if column in raw_df.columns]
         return raw_df.loc[:, columns]
+
+    @staticmethod
+    def _rows_in_date_range(raw_df: pd.DataFrame, start_date: Any, end_date: Any) -> pd.DataFrame:
+        # The run stores start/end date, so the data it trains on must match them.
+        # Both bounds are optional; end_date includes its whole day. Naive timestamps count as UTC.
+        if (start_date is None and end_date is None) or "timestamp" not in raw_df.columns:
+            return raw_df
+
+        timestamps = pd.to_datetime(raw_df["timestamp"], errors="coerce", format="mixed", utc=True)
+        keep = pd.Series(True, index=raw_df.index)
+        if start_date is not None:
+            keep &= timestamps >= pd.Timestamp(start_date, tz="UTC")
+        if end_date is not None:
+            keep &= timestamps < pd.Timestamp(end_date, tz="UTC") + pd.Timedelta(days=1)
+
+        filtered = raw_df.loc[keep].reset_index(drop=True)
+        if filtered.empty:
+            raise ValueError(
+                f"CSV has no rows between start date {start_date or '-'} "
+                f"and end date {end_date or '-'}."
+            )
+        return filtered
 
     def _save_raw_dataset(self, run: Any, raw_df: pd.DataFrame, symbol: str) -> Any:
         from runs.models import DatasetArtifact
@@ -128,57 +158,6 @@ class CsvPipelineUploadUseCase:
             run=run,
             artifact_type=DatasetArtifact.ArtifactType.RAW,
             symbol=symbol,
-            file_path=self._metadata_path(raw_path),
+            file_path=media_relative_path(raw_path),
             row_count=len(raw_df),
         )
-
-    def _build_run_pipeline_use_case(self) -> RunPipelineUseCase:
-        model_repository = ModelRepository()
-        dataset_preparation_service = DatasetPreparationService(
-            artifact_repository=self.artifact_repository,
-            dataset_repository=self.dataset_repository,
-        )
-        baseline_training_service = BaselineTrainingService(
-            artifact_repository=self.artifact_repository,
-            model_repository=model_repository,
-        )
-        catboost_training_service = CatBoostTrainingService(
-            artifact_repository=self.artifact_repository,
-            model_repository=model_repository,
-        )
-        full_pipeline_service = FullPipelineService(
-            dataset_preparation_service=dataset_preparation_service,
-            baseline_training_service=baseline_training_service,
-            catboost_training_service=catboost_training_service,
-            dataset_repository=self.dataset_repository,
-        )
-        return RunPipelineUseCase(
-            full_pipeline_service=full_pipeline_service,
-            persistence_service=RunPersistenceService(),
-        )
-
-    @staticmethod
-    def _metadata_path(path: str | Path) -> str:
-        path = Path(path)
-        if not path.is_absolute():
-            return path.as_posix()
-
-        try:
-            return path.resolve().relative_to(Path(settings.MEDIA_ROOT).resolve()).as_posix()
-        except ValueError:
-            return path.as_posix()
-
-    @staticmethod
-    def _mark_failed(run: Any, error_message: str) -> None:
-        run.refresh_from_db()
-        run.status = run.Status.FAILED
-        if run.started_at is None:
-            run.started_at = timezone.now()
-        run.finished_at = timezone.now()
-        run.error_message = error_message
-        run.save(update_fields=["status", "started_at", "finished_at", "error_message"])
-
-    @classmethod
-    def _short_error_message(cls, exc: Exception) -> str:
-        message = str(exc) or exc.__class__.__name__
-        return message[: cls.MAX_ERROR_MESSAGE_LENGTH]

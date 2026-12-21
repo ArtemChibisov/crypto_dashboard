@@ -76,6 +76,15 @@ class Command(BaseCommand):
             default=None,
             help="Walk-forward step row count. Default: test-window.",
         )
+        parser.add_argument(
+            "--target-horizon",
+            type=int,
+            default=3,
+            help=(
+                "Rows the dataset's target looks ahead; that many rows are skipped between "
+                "each walk-forward train and test window. Default: 3."
+            ),
+        )
 
     def handle(self, *args, **options):
         run_walk_forward = options["run_walk_forward"]
@@ -90,6 +99,8 @@ class Command(BaseCommand):
             raise CommandError(f"Dataset file does not exist: {dataset_path}")
 
         target_col = options["target_col"]
+        if options["target_horizon"] < 0:
+            raise CommandError("--target-horizon must be greater than or equal to 0.")
         trainer_name = options["trainer"]
         trainer_factory = self.TRAINER_FACTORIES[trainer_name]
         output_dir = Path(options["output_dir"])
@@ -109,6 +120,7 @@ class Command(BaseCommand):
                 test_window=options["test_window"],
                 step=options["step"],
                 target_col=target_col,
+                gap=options["target_horizon"],
             )
             output_paths.append(
                 self._save_result(

@@ -88,6 +88,21 @@ class WalkForwardEvaluationServiceTests(unittest.TestCase):
         self.assertTrue(pd.isna(result.loc[0, "accuracy"]))
         self.assertTrue(pd.isna(result.loc[0, "f1"]))
 
+    def test_evaluate_scores_one_class_dummy_fold_without_roc_auc(self):
+        df = self._make_one_class_first_fold_dataset()
+
+        result = WalkForwardEvaluationService().evaluate(
+            DummyBaselineTrainer(),
+            df,
+            train_window=10,
+            test_window=5,
+            step=10,
+        )
+
+        self.assertTrue(pd.isna(result.loc[0, "error_message"]))
+        self.assertFalse(pd.isna(result.loc[0, "accuracy"]))
+        self.assertTrue(pd.isna(result.loc[0, "roc_auc"]))
+
     def test_evaluate_can_raise_fold_training_errors(self):
         df = self._make_one_class_first_fold_dataset()
 

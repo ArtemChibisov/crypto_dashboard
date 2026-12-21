@@ -63,6 +63,7 @@ class RunCsvPipelineCommandTests(TestCase):
         self.assertEqual(run.symbols_json, ["BTCUSDT"])
         self.assertEqual(run.interval, "1h")
         self.assertEqual(run.target_horizon, 3)
+        self.assertEqual(run.initiated_by, "cli_csv")
         self.assertEqual(DatasetArtifact.objects.filter(run=run).count(), 3)
         self.assertEqual(ModelArtifact.objects.filter(run=run).count(), 2)
         self.assertEqual(MetricSnapshot.objects.filter(run=run).count(), 2)

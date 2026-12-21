@@ -6,6 +6,7 @@ from typing import Any
 from django.utils import timezone
 
 from mlcore.services.full_pipeline_service import FullPipelineResult, FullPipelineService
+from mlcore.services.pipeline_run_support import short_error_message
 from mlcore.services.run_persistence_service import RunPersistenceResult, RunPersistenceService
 
 
@@ -17,7 +18,6 @@ class RunPipelineResult:
 
 class RunPipelineUseCase:
     DEFAULT_HORIZON = 3
-    MAX_ERROR_MESSAGE_LENGTH = 1000
 
     def __init__(
         self,
@@ -77,17 +77,12 @@ class RunPipelineUseCase:
         run.finished_at = timezone.now()
         run.save(update_fields=["status", "finished_at"])
 
-    @classmethod
-    def _mark_failed(cls, run: Any, exc: Exception) -> None:
+    @staticmethod
+    def _mark_failed(run: Any, exc: Exception) -> None:
         run.status = run.Status.FAILED
         run.finished_at = timezone.now()
-        run.error_message = cls._short_error_message(exc)
+        run.error_message = short_error_message(exc)
         run.save(update_fields=["status", "finished_at", "error_message"])
-
-    @classmethod
-    def _short_error_message(cls, exc: Exception) -> str:
-        message = str(exc) or exc.__class__.__name__
-        return message[: cls.MAX_ERROR_MESSAGE_LENGTH]
 
     @staticmethod
     def _single_symbol(symbols: Any) -> str | None:

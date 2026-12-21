@@ -77,6 +77,29 @@ class SplitServiceTests(unittest.TestCase):
 
         self.assertNotEqual(df.loc[0, "feature"], 999)
 
+    def test_gap_purges_rows_before_valid_and_test(self):
+        df = self._make_frame(row_count=100)
+
+        train, valid, test = self.service.split(df, gap=3)
+
+        self.assertEqual((len(train), len(valid), len(test)), (67, 12, 15))
+        self.assertEqual(train["feature"].iloc[-1], 66)
+        self.assertEqual(valid["feature"].tolist(), list(range(70, 82)))
+        self.assertEqual(test["feature"].iloc[0], 85)
+
+    def test_gap_raises_when_a_part_would_be_empty(self):
+        df = self._make_frame(row_count=20)
+
+        with self.assertRaisesRegex(ValueError, "purge gap"):
+            self.service.split(df, gap=3)
+
+    def test_gap_must_be_non_negative_integer(self):
+        df = self._make_frame(row_count=100)
+
+        for gap in (-1, 1.5, True):
+            with self.subTest(gap=gap), self.assertRaisesRegex(ValueError, "gap"):
+                self.service.split(df, gap=gap)
+
     @staticmethod
     def _make_frame(row_count: int) -> pd.DataFrame:
         return pd.DataFrame(

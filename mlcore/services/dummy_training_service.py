@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -43,13 +42,14 @@ class DummyTrainingService:
         self.artifact_repository = artifact_repository or ArtifactRepository(Path("runs"))
         self.model_repository = model_repository or ModelRepository()
 
-    def train_and_evaluate(self, df: Any, run_id: int) -> DummyTrainingResult:
+    def train_and_evaluate(self, df: Any, run_id: int, horizon: int = 0) -> DummyTrainingResult:
+        """horizon: rows the target looks ahead; that many rows are purged before each split."""
         self._validate_dataset(df)
         feature_columns = self.trainer.get_feature_columns(df)
         if not feature_columns:
             raise ValueError("df must contain at least one numeric feature column.")
 
-        train_df, valid_df, test_df = self.split_service.split(df)
+        train_df, valid_df, test_df = self.split_service.split(df, gap=horizon)
         model = self.trainer.train(
             train_df[feature_columns],
             train_df[self.TARGET_COLUMN],
@@ -62,7 +62,7 @@ class DummyTrainingService:
             test_predictions["y_pred"],
             test_predictions.get("y_proba"),
         )
-        model_path = self._model_path(run_id)
+        model_path = self.artifact_repository.model_path(self.MODEL_TYPE, run_id=run_id)
         self.model_repository.save(model, model_path)
 
         return DummyTrainingResult(
@@ -75,12 +75,6 @@ class DummyTrainingService:
             test_predictions=test_predictions,
             model=model,
         )
-
-    def _model_path(self, run_id: int) -> Path:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        directory = self.artifact_repository.base_dir / "models"
-        directory.mkdir(parents=True, exist_ok=True)
-        return directory / f"model_{self.MODEL_TYPE}_run_{run_id}_{timestamp}.joblib"
 
     @classmethod
     def _validate_dataset(cls, df: Any) -> None:

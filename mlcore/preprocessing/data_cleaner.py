@@ -27,7 +27,10 @@ class DataCleaner:
         for column in self.NUMERIC_COLUMNS:
             cleaned[column] = pd.to_numeric(cleaned[column], errors="coerce")
 
-        cleaned = cleaned.dropna(subset=["timestamp", "close"])
+        # A candle with any missing OHLCV value is dropped here, not later by the feature
+        # step: targets shift by row count, so a gap appearing after this point would
+        # label earlier candles against a close further ahead than the horizon.
+        cleaned = cleaned.dropna(subset=["timestamp", *self.NUMERIC_COLUMNS])
         cleaned = cleaned.drop_duplicates(subset=["symbol", "timestamp"])
         cleaned = cleaned.sort_values(["symbol", "timestamp"], kind="mergesort")
         cleaned = cleaned.loc[~(cleaned["volume"] < 0)]

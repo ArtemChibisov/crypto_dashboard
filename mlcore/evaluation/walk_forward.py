@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from numbers import Integral
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from mlcore.evaluation.evaluator import Evaluator
@@ -28,27 +29,33 @@ class WalkForwardValidationService:
         test_window: int,
         step: int | None = None,
         timestamp_col: str = "timestamp",
+        gap: int = 0,
     ) -> list[WalkForwardFold]:
+        """gap: rows skipped between each fold's train and test (use the target horizon)."""
         train_window = self._validate_positive_int("train_window", train_window)
         test_window = self._validate_positive_int("test_window", test_window)
         if step is None:
             step = test_window
         step = self._validate_positive_int("step", step)
+        if isinstance(gap, bool) or not isinstance(gap, Integral) or gap < 0:
+            raise ValueError("gap must be a non-negative integer.")
+        gap = int(gap)
 
         sorted_df = self._sorted_dataframe(df, timestamp_col=timestamp_col)
-        if len(sorted_df) < train_window + test_window:
+        if len(sorted_df) < train_window + gap + test_window:
             raise ValueError("dataset must be large enough for at least one fold.")
 
         folds = []
         fold_id = 1
         start = 0
-        while start + train_window + test_window <= len(sorted_df):
+        while start + train_window + gap + test_window <= len(sorted_df):
             train_start_index = start
             train_end_index = start + train_window
-            test_end_index = train_end_index + test_window
+            test_start_index = train_end_index + gap
+            test_end_index = test_start_index + test_window
 
             train_df = sorted_df.iloc[train_start_index:train_end_index].copy()
-            test_df = sorted_df.iloc[train_end_index:test_end_index].copy()
+            test_df = sorted_df.iloc[test_start_index:test_end_index].copy()
             folds.append(
                 WalkForwardFold(
                     fold_id=fold_id,
@@ -106,6 +113,7 @@ class WalkForwardEvaluationService:
         target_col: str = "target",
         timestamp_col: str = "timestamp",
         raise_on_error: bool = False,
+        gap: int = 0,
     ) -> pd.DataFrame:
         self._validate_target_column(df, target_col=target_col)
         folds = self.validation_service.split(
@@ -114,6 +122,7 @@ class WalkForwardEvaluationService:
             test_window=test_window,
             step=step,
             timestamp_col=timestamp_col,
+            gap=gap,
         )
 
         rows = []
@@ -158,8 +167,12 @@ class WalkForwardEvaluationService:
         model = trainer.train(x_train, y_train)
         y_pred = model.predict(x_test)
         y_proba = None
+        # A model fit on a one-class train window returns a single probability column,
+        # which carries no ranking; score the fold without ROC AUC instead of failing it.
         if hasattr(model, "predict_proba"):
-            y_proba = model.predict_proba(x_test)
+            y_proba = np.asarray(model.predict_proba(x_test))
+            if y_proba.ndim == 2 and y_proba.shape[1] < 2:
+                y_proba = None
 
         metrics = self.evaluator.evaluate_predictions(y_test, y_pred, y_proba)
         return {column: metrics[column] for column in self.METRIC_COLUMNS}

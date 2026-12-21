@@ -42,13 +42,14 @@ class CatBoostTrainingService:
         self.artifact_repository = artifact_repository or ArtifactRepository(Path("runs"))
         self.model_repository = model_repository or ModelRepository()
 
-    def train_and_evaluate(self, df: Any, run_id: int) -> CatBoostTrainingResult:
+    def train_and_evaluate(self, df: Any, run_id: int, horizon: int = 0) -> CatBoostTrainingResult:
+        """horizon: rows the target looks ahead; that many rows are purged before each split."""
         self._validate_dataset(df)
         feature_columns = self.trainer.get_feature_columns(df)
         if not feature_columns:
             raise ValueError("df must contain at least one numeric feature column.")
 
-        train_df, valid_df, test_df = self.split_service.split(df)
+        train_df, valid_df, test_df = self.split_service.split(df, gap=horizon)
         model = self.trainer.train(
             train_df[feature_columns],
             train_df[self.TARGET_COLUMN],

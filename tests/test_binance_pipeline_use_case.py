@@ -35,6 +35,7 @@ class BinancePipelineUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_binance",
             train_baseline=True,
             train_catboost=False,
         )
@@ -47,7 +48,7 @@ class BinancePipelineUseCaseTests(TestCase):
         self.assertEqual(result.run.symbols_json, ["BTCUSDT"])
         self.assertEqual(result.run.interval, "1h")
         self.assertEqual(result.run.target_horizon, 3)
-        self.assertEqual(result.run.initiated_by, "binance_cli")
+        self.assertEqual(result.run.initiated_by, "web_binance")
         self.assertEqual(result.pipeline_result, pipeline_use_case.result)
         self.assertEqual(
             provider.calls,
@@ -93,6 +94,7 @@ class BinancePipelineUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_binance",
             train_baseline=True,
             train_catboost=True,
             enable_forecast_replay=True,
@@ -133,6 +135,7 @@ class BinancePipelineUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_binance",
             enable_forecast_replay=True,
             replay_steps=5,
         )
@@ -154,6 +157,7 @@ class BinancePipelineUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_binance",
         )
         self.run_ids.append(result.run.id)
 
@@ -176,6 +180,7 @@ class BinancePipelineUseCaseTests(TestCase):
             start_date="2024-01-01",
             end_date="2024-01-02",
             target_horizon=3,
+            initiated_by="web_binance",
         )
         self.run_ids.append(result.run.id)
 

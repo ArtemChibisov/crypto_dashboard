@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from django.conf import settings
+from mlcore.services.pipeline_run_support import media_relative_path
 
 
 @dataclass(frozen=True)
@@ -247,12 +246,4 @@ class RunPersistenceService:
             confusion_matrix_json=metrics.get("confusion_matrix"),
         )
 
-    @staticmethod
-    def _metadata_path(path: str | Path) -> str:
-        path = Path(path)
-        media_root = Path(settings.MEDIA_ROOT).resolve()
-
-        try:
-            return path.resolve().relative_to(media_root).as_posix()
-        except ValueError:
-            return path.as_posix()
+    _metadata_path = staticmethod(media_relative_path)

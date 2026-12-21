@@ -53,6 +53,26 @@ class DataCleanerTests(unittest.TestCase):
         self.assertEqual(list(cleaned.index), [0, 1, 2])
         self.assertEqual(len(cleaned), 3)
 
+    def test_clean_drops_rows_with_any_missing_ohlcv_value(self):
+        df = pd.DataFrame(
+            {
+                "timestamp": ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"],
+                "open": ["1", None, "1", "1"],
+                "high": ["2", "2", "2", "2"],
+                "low": ["0.5", "0.5", "0.5", "0.5"],
+                "close": ["1.5", "1.5", "1.5", "1.5"],
+                "volume": ["10", "10", "", "10"],
+                "symbol": ["BTCUSDT"] * 4,
+            }
+        )
+
+        cleaned = self.cleaner.clean(df)
+
+        self.assertEqual(
+            list(cleaned["timestamp"]),
+            [pd.Timestamp("2024-01-01"), pd.Timestamp("2024-01-04")],
+        )
+
     def test_clean_raises_for_missing_columns(self):
         df = pd.DataFrame(
             {

@@ -117,6 +117,7 @@ def main() -> int:
         train_window=args.train_window,
         test_window=args.test_window,
         step=args.step,
+        gap=args.target_horizon,
     )
     if predictions.empty:
         raise ValueError("No walk-forward predictions were created.")
@@ -223,6 +224,7 @@ def _collect_walk_forward_predictions(
     train_window: int,
     test_window: int,
     step: int,
+    gap: int = 0,
 ) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     folds = WalkForwardValidationService().split(
         final_dataset,
@@ -230,6 +232,7 @@ def _collect_walk_forward_predictions(
         test_window=test_window,
         step=step,
         timestamp_col="timestamp",
+        gap=gap,
     )
     prediction_frames = []
     fold_errors = []

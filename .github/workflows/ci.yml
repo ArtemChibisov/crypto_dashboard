@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # deploy.yml runs these same checks before deploying.
+  workflow_call:
 
 jobs:
   checks:

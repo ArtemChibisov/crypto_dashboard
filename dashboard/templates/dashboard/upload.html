@@ -79,8 +79,8 @@
             <aside class="help-panel" aria-label="CSV upload help">
                 <h3 class="help-panel__title">CSV schema</h3>
                 <p>Required columns:</p>
-                <p><code class="inline-code">timestamp</code>, <code class="inline-code">open</code>, <code class="inline-code">high</code>, <code class="inline-code">low</code>, <code class="inline-code">close</code>, <code class="inline-code">volume</code>.</p>
-                <p>Recommended column: <code class="inline-code">symbol</code>.</p>
+                <p><code class="inline-code">timestamp</code>, <code class="inline-code">open</code>, <code class="inline-code">high</code>, <code class="inline-code">low</code>, <code class="inline-code">close</code>, <code class="inline-code">volume</code>, <code class="inline-code">symbol</code>.</p>
+                <p>Rows with an empty or invalid OHLCV value are dropped. Start/End date, when set, keep only rows inside that range.</p>
                 <ul class="help-list">
                     <li>Offline sample: <code class="inline-code">data/samples/sample_ohlcv.csv</code>.</li>
                     <li>Upload saves the source file as a raw artifact.</li>

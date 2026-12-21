@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from math import isclose
-from numbers import Real
+from numbers import Integral, Real
 
 import pandas as pd
 
@@ -16,9 +16,17 @@ class SplitService:
         train_size: float = 0.70,
         valid_size: float = 0.15,
         test_size: float = 0.15,
+        gap: int = 0,
     ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+        """Chronological train/valid/test split.
+
+        gap purges that many rows from the end of train and of valid. With a target that
+        looks `horizon` rows ahead, gap=horizon keeps the last train/valid labels from
+        using prices of the next segment.
+        """
         self._raise_for_missing_columns(df)
         self._validate_sizes(train_size, valid_size, test_size)
+        gap = self._validate_gap(gap)
 
         sorted_df = self._sort_by_timestamp(df)
         train_end, valid_end = self._split_boundaries(
@@ -27,8 +35,11 @@ class SplitService:
             valid_size,
         )
 
-        train = sorted_df.iloc[:train_end].copy().reset_index(drop=True)
-        valid = sorted_df.iloc[train_end:valid_end].copy().reset_index(drop=True)
+        if train_end - gap < 1 or valid_end - train_end - gap < 1:
+            raise ValueError("Dataset is too small for the purge gap between splits.")
+
+        train = sorted_df.iloc[: train_end - gap].copy().reset_index(drop=True)
+        valid = sorted_df.iloc[train_end : valid_end - gap].copy().reset_index(drop=True)
         test = sorted_df.iloc[valid_end:].copy().reset_index(drop=True)
 
         return train, valid, test
@@ -55,6 +66,12 @@ class SplitService:
         sorted_df = df.assign(**{sort_key: timestamps})
         sorted_df = sorted_df.sort_values(sort_key, kind="mergesort")
         return sorted_df.drop(columns=[sort_key])
+
+    @staticmethod
+    def _validate_gap(gap: int) -> int:
+        if isinstance(gap, bool) or not isinstance(gap, Integral) or gap < 0:
+            raise ValueError("gap must be a non-negative integer.")
+        return int(gap)
 
     @classmethod
     def _validate_sizes(

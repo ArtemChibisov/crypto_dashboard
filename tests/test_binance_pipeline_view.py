@@ -62,7 +62,7 @@ class BinancePipelineViewTests(TestCase):
         self.assertEqual(run.symbols_json, ["BTCUSDT"])
         self.assertEqual(run.interval, "1h")
         self.assertEqual(run.target_horizon, 3)
-        self.assertEqual(run.initiated_by, "binance_cli")
+        self.assertEqual(run.initiated_by, "web_binance")
         self.assertEqual(use_case.symbol, "BTCUSDT")
         self.assertEqual(use_case.interval, "1h")
         self.assertEqual(str(use_case.start_date), "2024-01-01")
@@ -166,6 +166,8 @@ class RecordingBinanceUseCase:
         train_catboost=True,
         enable_forecast_replay=False,
         replay_steps=5,
+        *,
+        initiated_by,
     ):
         self.symbol = symbol
         self.interval = interval
@@ -182,6 +184,7 @@ class RecordingBinanceUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
+            initiated_by=initiated_by,
             status=PipelineRun.Status.SUCCESS,
         )
         return SimpleNamespace(
@@ -200,6 +203,7 @@ class RecordingBinanceUseCase:
         target_horizon,
         status,
         error_message="",
+        initiated_by="",
     ):
         return PipelineRun.objects.create(
             name=f"Binance pipeline {symbol} {interval}",
@@ -209,7 +213,7 @@ class RecordingBinanceUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
-            initiated_by="binance_cli",
+            initiated_by=initiated_by,
             error_message=error_message,
         )
 

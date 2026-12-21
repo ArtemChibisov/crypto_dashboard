@@ -148,7 +148,7 @@ class RecordingTrainingService:
     def __init__(self, result):
         self.result = result
 
-    def train_and_evaluate(self, df, run_id):
+    def train_and_evaluate(self, df, run_id, horizon=0):
         return self.result
 
 

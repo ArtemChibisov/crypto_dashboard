@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from django.conf import settings
-from django.utils import timezone
 
 from mlcore.loaders.binance_loader import BinanceMarketDataProvider
-from mlcore.repositories import ArtifactRepository, DatasetRepository, ModelRepository
-from mlcore.services.baseline_training_service import BaselineTrainingService
-from mlcore.services.catboost_training_service import CatBoostTrainingService
-from mlcore.services.dataset_preparation_service import DatasetPreparationService
-from mlcore.services.full_pipeline_service import FullPipelineService
-from mlcore.services.run_persistence_service import RunPersistenceService
+from mlcore.repositories import ArtifactRepository, DatasetRepository
+from mlcore.services.pipeline_run_support import (
+    build_run_pipeline_use_case,
+    mark_run_failed,
+    media_relative_path,
+    short_error_message,
+)
 from mlcore.services.run_pipeline_use_case import RunPipelineUseCase
 
 
@@ -27,7 +26,8 @@ class BinancePipelineResult:
 
 
 class BinancePipelineUseCase:
-    MAX_ERROR_MESSAGE_LENGTH = 1000
+    INITIATED_BY_WEB = "web_binance"
+    INITIATED_BY_CLI = "cli_binance"
     INTERVAL_DELTAS = {
         "1m": pd.Timedelta(minutes=1),
         "3m": pd.Timedelta(minutes=3),
@@ -53,7 +53,10 @@ class BinancePipelineUseCase:
         self.market_data_provider = market_data_provider or BinanceMarketDataProvider()
         self.artifact_repository = artifact_repository or ArtifactRepository(settings.MEDIA_ROOT)
         self.dataset_repository = dataset_repository or DatasetRepository()
-        self.run_pipeline_use_case = run_pipeline_use_case or self._build_run_pipeline_use_case()
+        self.run_pipeline_use_case = run_pipeline_use_case or build_run_pipeline_use_case(
+            self.artifact_repository,
+            self.dataset_repository,
+        )
 
     def execute(
         self,
@@ -66,6 +69,8 @@ class BinancePipelineUseCase:
         train_catboost: bool = True,
         enable_forecast_replay: bool = False,
         replay_steps: int = 5,
+        *,
+        initiated_by: str,
     ) -> BinancePipelineResult:
         run = None
         raw_artifact = None
@@ -76,6 +81,7 @@ class BinancePipelineUseCase:
                 start_date=start_date,
                 end_date=end_date,
                 target_horizon=target_horizon,
+                initiated_by=initiated_by,
             )
             raw_df = self.market_data_provider.get_ohlcv(
                 symbol=symbol,
@@ -114,9 +120,9 @@ class BinancePipelineUseCase:
                 error_message="",
             )
         except Exception as exc:
-            error_message = self._short_error_message(exc)
+            error_message = short_error_message(exc)
             if run is not None:
-                self._mark_failed(run, error_message)
+                mark_run_failed(run, error_message)
             return BinancePipelineResult(
                 run=run,
                 raw_artifact=raw_artifact,
@@ -131,6 +137,7 @@ class BinancePipelineUseCase:
         start_date: Any,
         end_date: Any,
         target_horizon: int,
+        initiated_by: str,
     ) -> Any:
         from runs.models import PipelineRun
 
@@ -142,7 +149,7 @@ class BinancePipelineUseCase:
             start_date=start_date,
             end_date=end_date,
             target_horizon=target_horizon,
-            initiated_by="binance_cli",
+            initiated_by=initiated_by,
         )
 
     def _save_raw_dataset(self, run: Any, raw_df: pd.DataFrame, symbol: str) -> Any:
@@ -159,60 +166,9 @@ class BinancePipelineUseCase:
             run=run,
             artifact_type=DatasetArtifact.ArtifactType.RAW,
             symbol=symbol,
-            file_path=self._metadata_path(raw_path),
+            file_path=media_relative_path(raw_path),
             row_count=len(raw_df),
         )
-
-    def _build_run_pipeline_use_case(self) -> RunPipelineUseCase:
-        model_repository = ModelRepository()
-        dataset_preparation_service = DatasetPreparationService(
-            artifact_repository=self.artifact_repository,
-            dataset_repository=self.dataset_repository,
-        )
-        baseline_training_service = BaselineTrainingService(
-            artifact_repository=self.artifact_repository,
-            model_repository=model_repository,
-        )
-        catboost_training_service = CatBoostTrainingService(
-            artifact_repository=self.artifact_repository,
-            model_repository=model_repository,
-        )
-        full_pipeline_service = FullPipelineService(
-            dataset_preparation_service=dataset_preparation_service,
-            baseline_training_service=baseline_training_service,
-            catboost_training_service=catboost_training_service,
-            dataset_repository=self.dataset_repository,
-        )
-        return RunPipelineUseCase(
-            full_pipeline_service=full_pipeline_service,
-            persistence_service=RunPersistenceService(),
-        )
-
-    @staticmethod
-    def _metadata_path(path: str | Path) -> str:
-        path = Path(path)
-        if not path.is_absolute():
-            return path.as_posix()
-
-        try:
-            return path.resolve().relative_to(Path(settings.MEDIA_ROOT).resolve()).as_posix()
-        except ValueError:
-            return path.as_posix()
-
-    @staticmethod
-    def _mark_failed(run: Any, error_message: str) -> None:
-        run.refresh_from_db()
-        run.status = run.Status.FAILED
-        if run.started_at is None:
-            run.started_at = timezone.now()
-        run.finished_at = timezone.now()
-        run.error_message = error_message
-        run.save(update_fields=["status", "started_at", "finished_at", "error_message"])
-
-    @classmethod
-    def _short_error_message(cls, exc: Exception) -> str:
-        message = str(exc) or exc.__class__.__name__
-        return message[: cls.MAX_ERROR_MESSAGE_LENGTH]
 
     @classmethod
     def _forecast_replay_window(

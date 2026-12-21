@@ -18,12 +18,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "--start-date",
             required=True,
-            help="Dataset start date in YYYY-MM-DD format.",
+            help="Keep CSV rows from this date, YYYY-MM-DD.",
         )
         parser.add_argument(
             "--end-date",
             required=True,
-            help="Dataset end date in YYYY-MM-DD format.",
+            help="Keep CSV rows up to the end of this date, YYYY-MM-DD.",
         )
         parser.add_argument(
             "--target-horizon",
@@ -54,6 +54,8 @@ class Command(BaseCommand):
 
         start_date = self._parse_date(options["start_date"], "--start-date")
         end_date = self._parse_date(options["end_date"], "--end-date")
+        if end_date < start_date:
+            raise CommandError("--end-date must not be earlier than --start-date.")
         target_horizon = options["target_horizon"]
         if target_horizon < 1:
             raise CommandError("--target-horizon must be greater than or equal to 1.")
@@ -68,6 +70,7 @@ class Command(BaseCommand):
                 target_horizon=target_horizon,
                 train_baseline=train_baseline,
                 train_catboost=train_catboost,
+                initiated_by=CsvPipelineUploadUseCase.INITIATED_BY_CLI,
             )
 
         if result.run is None:

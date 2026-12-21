@@ -54,7 +54,8 @@ class RunResearchEvaluationCommandTests(unittest.TestCase):
 
         walk_forward = pd.read_csv(walk_forward_path)
         ablation = pd.read_csv(ablation_path)
-        self.assertEqual(len(walk_forward), 4)
+        # 60 rows; train 20 + gap 3 (default --target-horizon) + test 10: folds at 0, 10, 20.
+        self.assertEqual(len(walk_forward), 3)
         self.assertIn("fold_id", walk_forward.columns)
         self.assertIn("accuracy", walk_forward.columns)
         self.assertIn("all_features", ablation["experiment"].tolist())
@@ -107,7 +108,7 @@ class RunResearchEvaluationCommandTests(unittest.TestCase):
         walk_forward_path = self.output_dir / "walk_forward_catboost.csv"
         self.assertTrue(walk_forward_path.exists())
         result = pd.read_csv(walk_forward_path)
-        self.assertEqual(len(result), 4)
+        self.assertEqual(len(result), 3)
         self.assertIn("fold_id", result.columns)
         self.assertIn("accuracy", result.columns)
         self.assertIn("error_message", result.columns)

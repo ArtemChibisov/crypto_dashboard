@@ -102,6 +102,7 @@ def main() -> int:
         test_window=args.test_window,
         step=args.step,
         output_dir=output_dir,
+        gap=args.target_horizon,
     )
     summary = _summary_table(
         fold_results,
@@ -202,6 +203,7 @@ def _run_benchmarks(
     test_window: int,
     step: int,
     output_dir: Path,
+    gap: int = 0,
 ) -> dict[str, pd.DataFrame]:
     evaluator = WalkForwardEvaluationService()
     results = {}
@@ -214,6 +216,7 @@ def _run_benchmarks(
             step=step,
             target_col="target",
             raise_on_error=False,
+            gap=gap,
         )
         result.insert(0, "trainer", trainer_name)
         result.to_csv(output_dir / f"walk_forward_{trainer_name}.csv", index=False)

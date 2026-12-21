@@ -346,7 +346,7 @@ class RecordingTrainingService:
         self.seen_df = None
         self.seen_run_id = None
 
-    def train_and_evaluate(self, df, run_id):
+    def train_and_evaluate(self, df, run_id, horizon=0):
         self.seen_df = df
         self.seen_run_id = run_id
         return self.result

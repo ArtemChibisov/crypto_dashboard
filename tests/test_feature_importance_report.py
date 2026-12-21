@@ -114,10 +114,10 @@ class FeatureImportanceReportServiceTests(unittest.TestCase):
     def _final_frame():
         return pd.DataFrame(
             {
-                "timestamp": pd.date_range("2024-01-01", periods=12, freq="h"),
-                "feature_1": range(12),
-                "feature_2": [index % 3 for index in range(12)],
-                "target": [0, 1] * 6,
+                "timestamp": pd.date_range("2024-01-01", periods=40, freq="h"),
+                "feature_1": range(40),
+                "feature_2": [index % 3 for index in range(40)],
+                "target": [0, 1] * 20,
             }
         )
 
@@ -166,7 +166,7 @@ class RecordingTrainingService:
     def __init__(self, result):
         self.result = result
 
-    def train_and_evaluate(self, df, run_id):
+    def train_and_evaluate(self, df, run_id, horizon=0):
         return self.result
 
 

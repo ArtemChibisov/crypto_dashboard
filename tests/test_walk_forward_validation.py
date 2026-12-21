@@ -22,6 +22,21 @@ class WalkForwardValidationServiceTests(unittest.TestCase):
             self.assertEqual(fold.test_start, fold.test["timestamp"].iloc[0])
             self.assertEqual(fold.test_end, fold.test["timestamp"].iloc[-1])
 
+    def test_split_skips_gap_rows_between_train_and_test(self):
+        df = self._make_dataset(row_count=30)
+
+        folds = WalkForwardValidationService().split(df, train_window=10, test_window=5, gap=3)
+
+        self.assertEqual(len(folds), 3)
+        self.assertEqual(folds[0].train["value"].tolist(), list(range(10)))
+        self.assertEqual(folds[0].test["value"].tolist(), list(range(13, 18)))
+
+    def test_split_rejects_negative_gap(self):
+        df = self._make_dataset(row_count=30)
+
+        with self.assertRaisesRegex(ValueError, "gap"):
+            WalkForwardValidationService().split(df, train_window=10, test_window=5, gap=-1)
+
     def test_split_respects_custom_step(self):
         df = self._make_dataset(row_count=25)
 

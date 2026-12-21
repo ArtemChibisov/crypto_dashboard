@@ -134,10 +134,9 @@ class FullPipelineService:
         final_df = self.dataset_repository.load(preparation_result.final_path)
         target_distribution_report_path = self.target_distribution_report_service.build(
             final_df,
-            self._report_path(
+            self.artifact_repository.report_path(
                 "target_distribution",
                 run_id=run_id,
-                final_path=preparation_result.final_path,
                 extension="png",
             ),
         )
@@ -147,6 +146,7 @@ class FullPipelineService:
             dummy_result = self.dummy_training_service.train_and_evaluate(
                 final_df,
                 run_id=run_id,
+                horizon=horizon,
             )
 
         baseline_result = None
@@ -154,6 +154,7 @@ class FullPipelineService:
             baseline_result = self.baseline_training_service.train_and_evaluate(
                 final_df,
                 run_id=run_id,
+                horizon=horizon,
             )
 
         catboost_result = None
@@ -161,6 +162,7 @@ class FullPipelineService:
             catboost_result = self.catboost_training_service.train_and_evaluate(
                 final_df,
                 run_id=run_id,
+                horizon=horizon,
             )
 
         metrics_comparison_report_path = None
@@ -168,10 +170,9 @@ class FullPipelineService:
         if metrics_by_model:
             metrics_comparison_report_path = self.metrics_comparison_report_service.build(
                 metrics_by_model,
-                self._report_path(
+                self.artifact_repository.report_path(
                     "metrics_plot",
                     run_id=run_id,
-                    final_path=preparation_result.final_path,
                     extension="png",
                 ),
             )
@@ -186,16 +187,14 @@ class FullPipelineService:
         if predictions_by_model:
             stability_report = self.period_stability_report_service.build(
                 predictions_by_model,
-                self._report_path(
+                self.artifact_repository.report_path(
                     "stability_table",
                     run_id=run_id,
-                    final_path=preparation_result.final_path,
                     extension="csv",
                 ),
-                self._report_path(
+                self.artifact_repository.report_path(
                     "stability_plot",
                     run_id=run_id,
-                    final_path=preparation_result.final_path,
                     extension="png",
                 ),
             )
@@ -207,10 +206,9 @@ class FullPipelineService:
             feature_importance_report_path = self.feature_importance_report_service.build(
                 list(catboost_result.feature_importances),
                 list(catboost_result.feature_importances.values()),
-                self._report_path(
+                self.artifact_repository.report_path(
                     "feature_importance",
                     run_id=run_id,
-                    final_path=preparation_result.final_path,
                     extension="png",
                 ),
             )
@@ -222,7 +220,6 @@ class FullPipelineService:
                 history_df=raw_df,
                 future_df=future_df,
                 run_id=run_id,
-                final_path=preparation_result.final_path,
                 horizon=horizon,
                 replay_steps=replay_steps,
                 dummy_result=dummy_result,
@@ -279,7 +276,6 @@ class FullPipelineService:
         history_df: Any,
         future_df: Any | None,
         run_id: int,
-        final_path: Path,
         horizon: int,
         replay_steps: int,
         dummy_result: DummyTrainingResult | None,
@@ -308,10 +304,9 @@ class FullPipelineService:
         if replay_df.empty:
             raise ValueError("Forecast replay did not produce any rows.")
 
-        table_path = self._report_path(
+        table_path = self.artifact_repository.report_path(
             "forecast_replay_table",
             run_id=run_id,
-            final_path=final_path,
             extension="csv",
         )
         self.dataset_repository.save(replay_df, table_path)
@@ -319,10 +314,9 @@ class FullPipelineService:
         report_path = self.forecast_replay_report_service.build(
             history_df,
             replay_df,
-            self._report_path(
+            self.artifact_repository.report_path(
                 "forecast_replay",
                 run_id=run_id,
-                final_path=final_path,
                 extension="png",
             ),
         )
@@ -341,25 +335,6 @@ class FullPipelineService:
         if dummy_result is not None:
             return dummy_result
         raise ValueError("No trained model is available for forecast replay.")
-
-    def _report_path(
-        self,
-        report_type: str,
-        run_id: int,
-        final_path: Path,
-        extension: str,
-    ) -> Path:
-        artifact_repository = self.artifact_repository
-        if artifact_repository is None:
-            artifact_repository = ArtifactRepository(self._base_dir_from_final_path(final_path))
-        return artifact_repository.report_path(report_type, run_id=run_id, extension=extension)
-
-    @staticmethod
-    def _base_dir_from_final_path(final_path: Path) -> Path:
-        final_path = Path(final_path)
-        if final_path.parent.name == "final" and final_path.parent.parent.name == "datasets":
-            return final_path.parent.parent.parent
-        return final_path.parent
 
     @staticmethod
     def _infer_artifact_repository(*services: Any) -> ArtifactRepository | None:
