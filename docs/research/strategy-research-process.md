@@ -7,10 +7,10 @@ changing them after looking at results is not allowed.
 
 | Stage | Period | Work |
 | --- | --- | --- |
-| A. Ideas and screening | Feb-Mar 2027, in parallel with M2 | hypothesis cards, vectorized screening on bars (#46) |
-| B. Honest validation | M3, Apr 2027 | event-driven backtest, walk-forward (#17), robustness (#47), deflated Sharpe and PBO (#18), lockbox |
-| C. Forward test | M5-M7 | 4-8 weeks on Bybit demo, live vs backtest (#32) |
-| D. Microstructure | M9 | orderbook strategies on tick data recorded since M1 (#4) |
+| A. Ideas and screening | 2027-02-01 to 2027-03-28, in parallel with M2 | hypothesis cards, vectorized screening on bars (#46) |
+| B. Honest validation | M3, 2027-03-29 to 2027-05-02 | event-driven backtest, walk-forward (#17), robustness (#47), deflated Sharpe and PBO (#18), lockbox |
+| C. Forward test | from 2027-07-18 (end of M5) through M7 | 4-8 weeks on Bybit demo, live vs backtest (#32) |
+| D. Microstructure | M9, 2027-11-08 to 2027-12-05 | orderbook strategies on tick data recorded since M1 (#4) |
 
 The bot runs at minute-to-hour frequency. Latency-sensitive HFT is out of reach through the public
 Bybit API from a home server; HFT skills are shown by the engine, the Rust hot path and the

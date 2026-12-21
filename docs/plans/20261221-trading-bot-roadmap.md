@@ -26,18 +26,28 @@ execution adapter differ.
 
 ## Milestones
 
-| Milestone | Due | Issues |
-| --- | --- | --- |
-| M1 Bybit data | 2027-01-31 | #1–#6 |
-| M2 Event-driven backtester | 2027-03-31 | #7–#13 |
-| M3 Strategies and research | 2027-04-30 | #14–#19, #45–#49 (research starts in February) |
-| M4 Risk management | 2027-04-30 | #20–#22 |
-| M5 Execution on Bybit demo | 2027-06-30 | #23–#27 |
-| M6 Trading dashboard | 2027-07-31 | #28–#30 |
-| M7 Live demo operations | 2027-08-31 | #31–#32 |
-| M8 Rust hot path | 2027-10-31 | #33 |
-| M9 Microstructure research | 2027-10-31 | #34 |
-| M10 Portfolio and interviews | 2027-12-31 | write-ups, README, interview preparation |
+Milestones run one after another, Monday to Sunday. GitHub milestones only hold the due date; the
+start date is in each milestone's description.
+
+| Milestone | Start | Due | Weeks | Issues |
+| --- | --- | --- | --- | --- |
+| M1 Bybit data | 2027-01-04 | 2027-01-31 | 4 | #1–#6 |
+| M2 Event-driven backtester | 2027-02-01 | 2027-03-28 | 8 | #7–#13 |
+| M3 Strategies and research | 2027-03-29 | 2027-05-02 | 5 | #14–#19, #45–#49 |
+| M4 Risk management | 2027-05-03 | 2027-05-23 | 3 | #20–#22 |
+| M5 Execution on Bybit demo | 2027-05-24 | 2027-07-18 | 8 | #23–#27 |
+| M6 Trading dashboard | 2027-07-19 | 2027-08-15 | 4 | #28–#30 |
+| M7 Live demo operations | 2027-08-16 | 2027-09-26 | 6 | #31–#32 |
+| M8 Rust hot path | 2027-09-27 | 2027-11-07 | 6 | #33 |
+| M9 Microstructure research | 2027-11-08 | 2027-12-05 | 4 | #34 |
+| M10 Portfolio and interviews | 2027-12-06 | 2027-12-31 | 4 | write-ups, README, interview preparation |
+
+Two things overlap on purpose:
+
+- strategy screening (#45, #46 and the hypothesis cards of #15, #16, #48) starts 2027-02-01, in
+  parallel with M2; M3 itself is full validation and the decision gate;
+- the demo bot starts at the end of M5 and keeps running through M6-M8, so M7 has 4-8 weeks of live
+  results.
 
 Tracks after the shared core (M1–M5):
 
