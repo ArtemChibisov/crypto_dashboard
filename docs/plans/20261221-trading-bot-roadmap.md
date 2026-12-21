@@ -44,6 +44,13 @@ Tracks after the shared core (M1–M5):
 - developer track: execution reliability (#24, #25), operations (#31), Rust hot path (#33);
 - quant track: overfitting controls (#18), live vs backtest (#32), microstructure (#34).
 
+## Learning
+
+Each milestone has a learning issue (label `learning`) with Required and Optional courses, tick boxes
+and a self-check. The list comes from a Quant Researcher / Quant Developer roadmap, plus Rust shared with
+a separate work learning plan (M8) and quant interview books (M3, M10). Keep at most three courses active
+at a time. Agents check the Required list before starting a milestone: see `AGENTS.md`, "Learning gates".
+
 ## Reused from the research platform
 
 - frozen dataset with SHA256 manifest (`scripts/`, `docs/real_data_dataset_manifest.md`) for #3;
